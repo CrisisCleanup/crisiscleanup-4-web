@@ -469,6 +469,7 @@ const RANDOM_QUOTES = [
   'spinner.pterodactyl_bathroom',
   'spinner.front_of_back',
   'spinner.best_part_of_waffle',
+  'spinner.nobody_nose',
 ];
 
 export default defineComponent({
