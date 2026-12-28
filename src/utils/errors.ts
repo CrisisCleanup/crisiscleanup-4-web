@@ -1,10 +1,107 @@
 import * as Sentry from '@sentry/vue';
+import DOMPurify from 'dompurify';
+import { defineComponent, h, markRaw } from 'vue';
 import { i18n } from '@/modules/i18n';
 import { useToast } from 'vue-toastification';
 import { AxiosError } from 'axios';
 import createDebug from 'debug';
 
 const debug = createDebug('@ccu:utils:errors');
+
+const TOAST_ALLOWED_TAGS = [
+  'a',
+  'b',
+  'br',
+  'code',
+  'em',
+  'i',
+  'li',
+  'ol',
+  'p',
+  'small',
+  'span',
+  'strong',
+  'u',
+  'ul',
+];
+const TOAST_ALLOWED_ATTR = ['href', 'target', 'title'];
+
+const HTML_TAG_PATTERN =
+  /<(?:\/?(?:b|code|em|i|li|ol|p|small|span|strong|u|ul)(?:\s+[a-z][\w-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<=>`]+))*\s*>|br\s*\/?>|a(?:\s+[a-z][\w-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<=>`]+))+\s*>|\/a\s*>)/i;
+
+const HtmlToastContent = markRaw(
+  defineComponent({
+    name: 'HtmlToastContent',
+    inheritAttrs: false,
+    props: {
+      html: {
+        type: String,
+        required: true,
+      },
+    },
+    setup(props) {
+      return () =>
+        h('div', {
+          class: 'Vue-Toastification__toast-body',
+          innerHTML: props.html,
+        });
+    },
+  }),
+);
+
+export interface HtmlToastComponentContent {
+  component: typeof HtmlToastContent;
+  props: { html: string };
+  listeners: Record<string, never>;
+}
+
+export function sanitizeToastHtml(content: string): string {
+  const sanitized = DOMPurify.sanitize(content, {
+    ALLOWED_TAGS: TOAST_ALLOWED_TAGS,
+    ALLOWED_ATTR: TOAST_ALLOWED_ATTR,
+    ALLOW_DATA_ATTR: false,
+  });
+  if (typeof document === 'undefined') {
+    return sanitized;
+  }
+  const template = document.createElement('template');
+  template.innerHTML = sanitized;
+  for (const link of template.content.querySelectorAll(
+    'a',
+  ) as unknown as Iterable<HTMLAnchorElement>) {
+    const target = link.getAttribute('target')?.trim().toLowerCase();
+    if (target === '_blank') {
+      link.setAttribute('target', '_blank');
+      link.setAttribute('rel', 'noopener noreferrer');
+    } else {
+      link.removeAttribute('target');
+      link.removeAttribute('rel');
+    }
+  }
+  return template.innerHTML;
+}
+
+export function formatToastContent<T>(
+  content: T,
+): T | HtmlToastComponentContent {
+  if (typeof content !== 'string' || !HTML_TAG_PATTERN.test(content)) {
+    return content;
+  }
+  return {
+    component: HtmlToastContent,
+    props: { html: sanitizeToastHtml(content) },
+    listeners: {},
+  };
+}
+
+export function formatToastBeforeCreate<T extends { content: unknown }>(
+  toast: T,
+): T {
+  return {
+    ...toast,
+    content: formatToastContent(toast.content),
+  };
+}
 
 const EXPECTED_AXIOS_STATUSES = new Set([400, 403, 404, 409, 422]);
 const STALE_ASSET_ERROR_PATTERN =
@@ -108,13 +205,13 @@ function handleBadRequest(data: any): string {
 export function getAndToastErrorMessage(error: any) {
   const toast = useToast();
   const message = getErrorMessage(error);
-  toast.error(message);
+  toast.error(formatToastContent(message));
   return message;
 }
 
 export function getAndToastWarningMessage(error: any) {
   const toast = useToast();
   const message = getErrorMessage(error);
-  toast.warning(message);
+  toast.warning(formatToastContent(message));
   return message;
 }

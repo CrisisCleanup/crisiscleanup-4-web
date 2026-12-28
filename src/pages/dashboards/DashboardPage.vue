@@ -182,11 +182,7 @@
                   :alt="$t('actions.cancel')"
                   data-testid="testCancelButton"
                   class="ml-2 p-3 px-6 mr-1 text-xs border border-black"
-                  :action="
-                    () => {
-                      showInviteSection = false;
-                    }
-                  "
+                  :action="resetInviteSection"
                 />
                 <base-button
                   variant="solid"
@@ -308,6 +304,14 @@ const goToDashboardSelector = async () => {
   await router.push(`/dashboard`);
 };
 
+const resetInviteSection = () => {
+  emails.value = '';
+  organizationDoesNotExist.value = false;
+  selectedOrganization.value = null;
+  showInviteSection.value = false;
+  usersToInvite.value = [];
+};
+
 const sendInvitations = async () => {
   return inviteUsers({
     usersToInvite: usersToInvite.value,
@@ -316,9 +320,9 @@ const sendInvitations = async () => {
     organizationDoesNotExist: organizationDoesNotExist.value,
     onSuccess: () => {
       $toasted.success(t('inviteTeammates.invites_sent_success'));
-      showInviteSection.value = false;
-      usersToInvite.value = [];
+      resetInviteSection();
     },
+    onClose: resetInviteSection,
     onError: (error: unknown) => {
       $toasted.error(getErrorMessage(error));
     },
