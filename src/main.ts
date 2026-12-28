@@ -128,6 +128,7 @@ import Unauthenticated from './layouts/Unauthenticated.vue';
 import BaseLink from './components/BaseLink.vue';
 import TreeMenu from '@/components/TreeMenu.vue';
 import {
+  formatToastBeforeCreate,
   getAndToastWarningMessage,
   shouldReportToSentry,
 } from '@/utils/errors';
@@ -292,6 +293,7 @@ const buildApp = (app: VueApp) =>
     .use(Toast, {
       timeout: 10_000,
       shareAppContext: true,
+      filterBeforeCreate: formatToastBeforeCreate,
     } as VueToastificationPluginOptions);
 
 const installI18nFallbackInterpolation = (app: VueApp) => {

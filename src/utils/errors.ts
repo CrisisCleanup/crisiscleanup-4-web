@@ -1,10 +1,81 @@
 import * as Sentry from '@sentry/vue';
+import DOMPurify from 'dompurify';
+import { defineComponent, h, markRaw } from 'vue';
 import { i18n } from '@/modules/i18n';
 import { useToast } from 'vue-toastification';
+import type {
+  ToastContent,
+  ToastOptionsAndRequiredContent,
+} from 'vue-toastification/dist/types/types';
 import { AxiosError } from 'axios';
 import createDebug from 'debug';
 
 const debug = createDebug('@ccu:utils:errors');
+
+const HTML_TAG_PATTERN = /<\/?[a-z][\w-]*(?:\s[^<>]*)?\/?>/i;
+
+const HtmlToastContent = markRaw(
+  defineComponent({
+    name: 'HtmlToastContent',
+    inheritAttrs: false,
+    props: {
+      html: {
+        type: String,
+        required: true,
+      },
+    },
+    setup(props) {
+      return () => h('div', { innerHTML: props.html });
+    },
+  }),
+);
+
+export function sanitizeToastHtml(content: string): string {
+  const sanitized = DOMPurify.sanitize(content, {
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: [
+      'style',
+      'form',
+      'input',
+      'button',
+      'textarea',
+      'select',
+      'iframe',
+    ],
+    FORBID_ATTR: ['style'],
+    ADD_ATTR: ['target'],
+  });
+  if (typeof document === 'undefined') {
+    return sanitized;
+  }
+  const template = document.createElement('template');
+  template.innerHTML = sanitized;
+  // eslint-disable-next-line unicorn/no-array-for-each
+  template.content.querySelectorAll('a[target="_blank"]').forEach((link) => {
+    link.setAttribute('rel', 'noopener noreferrer');
+  });
+  return template.innerHTML;
+}
+
+export function formatToastContent(content: ToastContent): ToastContent {
+  if (typeof content !== 'string' || !HTML_TAG_PATTERN.test(content)) {
+    return content;
+  }
+  return {
+    component: HtmlToastContent,
+    props: { html: sanitizeToastHtml(content) },
+    listeners: {},
+  };
+}
+
+export function formatToastBeforeCreate(
+  toast: ToastOptionsAndRequiredContent,
+): ToastOptionsAndRequiredContent {
+  return {
+    ...toast,
+    content: formatToastContent(toast.content),
+  };
+}
 
 const EXPECTED_AXIOS_STATUSES = new Set([400, 403, 404, 409, 422]);
 const STALE_ASSET_ERROR_PATTERN =
@@ -108,13 +179,13 @@ function handleBadRequest(data: any): string {
 export function getAndToastErrorMessage(error: any) {
   const toast = useToast();
   const message = getErrorMessage(error);
-  toast.error(message);
+  toast.error(formatToastContent(message));
   return message;
 }
 
 export function getAndToastWarningMessage(error: any) {
   const toast = useToast();
   const message = getErrorMessage(error);
-  toast.warning(message);
+  toast.warning(formatToastContent(message));
   return message;
 }

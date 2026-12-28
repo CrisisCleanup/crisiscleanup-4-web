@@ -249,7 +249,10 @@ export default class User extends CCUModel {
           data.invitation_unique_key = invitationUniqueKey;
         }
 
-        return this.post(`/invitations`, data, { save: false });
+        return this.post(`/invitations`, data, {
+          save: false,
+          skipErrorToast: true,
+        } as Config);
       },
       acceptInvite({
         token,

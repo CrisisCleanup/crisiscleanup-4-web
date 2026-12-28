@@ -19,15 +19,7 @@
       modal-body-classes="h-120 overflow-auto"
       :title="$t('usersVue.invite_user')"
       closeable
-      @close="
-        () => {
-          emails = '';
-          organizationDoesNotExist = false;
-          selectedOrganization = null;
-          showInviteModal = false;
-          usersToInvite = [];
-        }
-      "
+      @close="resetInviteModal"
     >
       <Invite
         :is-admin="isAdmin"
@@ -49,11 +41,7 @@
             :alt="$t('actions.cancel')"
             data-testid="testCancelButton"
             class="ml-2 p-3 px-6 mr-1 text-xs border border-black"
-            :action="
-              () => {
-                showInviteModal = false;
-              }
-            "
+            :action="resetInviteModal"
           />
           <base-button
             variant="solid"
@@ -125,6 +113,14 @@ export default defineComponent({
         []) as Organization[];
     }
 
+    const resetInviteModal = () => {
+      emails.value = '';
+      organizationDoesNotExist.value = false;
+      selectedOrganization.value = null;
+      showInviteModal.value = false;
+      usersToInvite.value = [];
+    };
+
     const sendInvitations = async () => {
       return inviteUsers({
         usersToInvite: usersToInvite.value,
@@ -133,9 +129,9 @@ export default defineComponent({
         organizationDoesNotExist: organizationDoesNotExist.value,
         onSuccess: () => {
           $toasted.success(t('inviteTeammates.invites_sent_success'));
-          showInviteModal.value = false;
-          usersToInvite.value = [];
+          resetInviteModal();
         },
+        onClose: resetInviteModal,
         onError: (error: unknown) => {
           $toasted.error(getErrorMessage(error));
         },
@@ -151,6 +147,7 @@ export default defineComponent({
       onOrganizationSearch,
       selectedOrganization,
       organizationResults,
+      resetInviteModal,
       sendInvitations,
       usersToInvite,
       memberOfMyOrg,

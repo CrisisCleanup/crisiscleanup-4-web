@@ -298,7 +298,7 @@ describe('models > User', () => {
         organization: 'Test Organization',
         organization_does_not_exist: true,
       },
-      { save: false },
+      { save: false, skipErrorToast: true },
     );
     // Test acceptInvite action
     actions.acceptInvite({
