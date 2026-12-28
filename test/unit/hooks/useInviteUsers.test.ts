@@ -152,4 +152,51 @@ describe('hooks > useInviteUsers', () => {
     expect(onSuccess).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  test('does not call onSuccess when a batch has fulfilled invites, expected errors, and an unexpected server failure', async () => {
+    const existingError = makeAxiosError(
+      409,
+      'User already exists. <a href="https://crisiscleanup.org/help" target="_blank">Learn more</a>',
+    );
+    const serverError = makeAxiosError(500, 'Internal Server Error');
+    const inviteUser = vi.fn((email: string) => {
+      if (email === 'existing@example.org') {
+        return Promise.reject(existingError);
+      }
+      if (email === 'fail@example.org') {
+        return Promise.reject(serverError);
+      }
+      return Promise.resolve();
+    });
+    const sendInvitationReport = vi.fn(() => Promise.resolve());
+    vi.spyOn(User, 'api').mockReturnValue({
+      inviteUser,
+      sendInvitationReport,
+    } as unknown as ReturnType<typeof User.api>);
+
+    const onSuccess = vi.fn();
+    const onError = vi.fn();
+    const onClose = vi.fn();
+
+    const { inviteUsers } = useInviteUsers();
+    await inviteUsers({
+      usersToInvite: [
+        { tiClasses: [], text: 'ok@example.org' },
+        { tiClasses: [], text: 'existing@example.org' },
+        { tiClasses: [], text: 'fail@example.org' },
+      ],
+      emails: '',
+      selectedOrganization: undefined,
+      organizationDoesNotExist: false,
+      onSuccess,
+      onError,
+      onClose,
+    });
+
+    expect(sendInvitationReport).toHaveBeenCalledTimes(1);
+    expect(toastMock.warning).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(serverError);
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

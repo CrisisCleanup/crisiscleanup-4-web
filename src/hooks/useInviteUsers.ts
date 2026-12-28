@@ -98,6 +98,7 @@ const useInviteUsers = () => {
         }
         if (unexpectedErrors.length > 0) {
           onError(unexpectedErrors[0]);
+          return;
         }
         onSuccess();
         return;
